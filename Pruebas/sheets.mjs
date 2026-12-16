@@ -1,15 +1,15 @@
+import 'dotenv/config';
 import { google } from 'googleapis';
 
 const auth = new google.auth.GoogleAuth({
-  keyFile: '../credentials.json',
+  keyFile: 'credentials.json',
   scopes: ['https://www.googleapis.com/auth/spreadsheets'],
 });
 
 const sheets = google.sheets({ version: 'v4', auth });
 
-// 1. REEMPLAZA ESTO CON EL ID DE TU URL
-// Ej: https://docs.google.com/spreadsheets/d/AQUI_ESTA_EL_ID/edit
-const SPREADSHEET_ID = '15FS6ieL5z0aK_AHAC5b15ZrpOW-dcJ3UrjFCYtJrpvs';
+// ID de la hoja: https://docs.google.com/spreadsheets/d/AQUI_ESTA_EL_ID/edit
+const SPREADSHEET_ID = process.env.SHEETS_ID;
 
 async function probarConexion() {
   console.log('Enviando orden a la cocina...');
