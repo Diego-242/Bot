@@ -1,7 +1,8 @@
 import express from "express";
-import { enviarMensaje, enviarBotones } from "../services/whatsappServices.mjs";
+import { enviarMensaje, enviarBotones, enviarDocumento } from "../services/whatsappServices.mjs";
 import { extraerPedidoConIA } from "../services/iaServices.mjs";
 import { enviarPedidoASheets } from "../services/sheetsServices.mjs";
+import { formatearPedido } from "../services/pedido.mjs";
 
 let cleanupInterval = null;
 function startCleanupInterval() {
@@ -22,6 +23,7 @@ function startCleanupInterval() {
       );
     }
   }, 3600000); // Cada hora
+  cleanupInterval.unref(); // No impide que el proceso termine
 }
 startCleanupInterval();
 
@@ -100,13 +102,20 @@ router.post("/", async (req, res) => {
         }
       } else if (mensaje?.type === "interactive") {
         // Extraemos el ID oculto del botón que programamos arriba
-        const botonId = mensaje.interactive.button_reply.id;
+        const botonId = mensaje.interactive.button_reply?.id;
+        const telefono = mensaje.from;
 
         console.log(`👆 El cliente ${telefono} tocó el botón: ${botonId}`);
 
         if (botonId === "btn_menu") {
-          const urlMenuPDF =
-            "https://tu-servidor-o-drive.com/menu_pizzeria.pdf";
+          const urlMenuPDF = process.env.MENU_PDF_URL;
+          if (!urlMenuPDF) {
+            await enviarMensaje(
+              telefono,
+              "Por ahora no tenemos el menú en PDF. Escríbenos qué te gustaría pedir.",
+            );
+            return;
+          }
 
           await enviarDocumento(
             telefono,
@@ -119,11 +128,29 @@ router.post("/", async (req, res) => {
             telefono,
             "Atendemos de Lunes a Sábado de 18:00 a 23:00.",
           );
-        }else if (botonId === "btn_confirmar") {
-          // 2. MAGIA DE SHEETS: Mandamos la orden a la cocina
-          const resumenPedido = carrito.pedidos.join(", "); 
-          await enviarPedidoASheets(telefono, resumenPedido);
-          
+        } else if (botonId === "btn_confirmar") {
+          const carrito = carritos.get(telefono);
+          if (!carrito || carrito.pedidos.length === 0) {
+            await enviarMensaje(
+              telefono,
+              "Tu carrito está vacío. Escribe qué te gustaría pedir.",
+            );
+            return;
+          }
+
+          const guardado = await enviarPedidoASheets(
+            telefono,
+            formatearPedido(carrito.pedidos),
+          );
+          if (!guardado) {
+            // El carrito se conserva para que el cliente pueda reintentar.
+            await enviarMensaje(
+              telefono,
+              "No pudimos registrar tu pedido. Vuelve a tocar Enviar Pedido en un momento.",
+            );
+            return;
+          }
+
           await enviarMensaje(telefono, "👨‍🍳 ¡Tu pedido ha sido enviado a la cocina! Te avisaremos cuando esté listo.");
           
           // Limpiamos el carrito de la memoria

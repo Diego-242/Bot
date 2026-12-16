@@ -9,7 +9,10 @@ no pierda clientes por demorar en responder. La visión completa está en
 [`docs/01-Vision-y-Requisitos.md`](docs/01-Vision-y-Requisitos.md).
 
 > **Estado:** MVP funcional / prototipo avanzado. El flujo de punta a punta
-> (mensaje → IA → carrito → confirmación → Sheets) ya funciona de forma local.
+> (mensaje → IA → carrito → confirmación → Sheets) está cubierto por pruebas automáticas con los
+> servicios externos simulados.
+
+[Probar la simulación en el navegador](https://diego-santacruz-portafolio.ruralgull3.chatgpt.site/demos/bot-pedidos/)
 
 ---
 
@@ -56,8 +59,10 @@ services/whatsappServices.mjs ──► Meta Cloud API (respuestas: texto, boton
 │   └── webhookRoutes.mjs         # Verificación y recepción de mensajes de WhatsApp
 ├── services/
 │   ├── iaServices.mjs            # Extracción del pedido con Gemini (JSON estructurado)
+│   ├── pedido.mjs                # Formato del pedido que se guarda en la hoja
 │   ├── sheetsServices.mjs        # Persistencia del pedido en Google Sheets
 │   └── whatsappServices.mjs      # Envío de mensajes, botones y documentos a Meta
+├── test/                         # Pruebas automáticas del webhook
 ├── Pruebas/                      # Scripts de prueba (rate limit, Sheets, etc.)
 ├── docs/                         # Documentación de producto y casos de uso
 ├── .env                          # Variables de entorno (NO se versiona)
@@ -79,7 +84,7 @@ services/whatsappServices.mjs ──► Meta Cloud API (respuestas: texto, boton
 
 ## Requisitos previos
 
-- Node.js 18 o superior (usa `fetch` nativo).
+- Node.js 22.3 o superior.
 - Una app de WhatsApp Business en Meta con `WHATSAPP_TOKEN` y `PHONE_NUMBER_ID`.
 - Un proyecto de Google Cloud con la API de Sheets habilitada y un service account
   (`credentials.json`) con acceso a la hoja.
@@ -87,7 +92,7 @@ services/whatsappServices.mjs ──► Meta Cloud API (respuestas: texto, boton
 
 ## Variables de entorno
 
-Crea un archivo `.env` en la raíz con:
+Copia `.env.example` como `.env` en la raíz y completa los valores:
 
 ```env
 PORT=3000
@@ -96,6 +101,7 @@ WHATSAPP_TOKEN=token_de_la_whatsapp_cloud_api
 PHONE_NUMBER_ID=id_del_numero_de_whatsapp
 GEMINI_API_KEY=api_key_de_google_ai
 SHEETS_ID=id_de_la_hoja_de_google
+MENU_PDF_URL=enlace_publico_al_pdf_del_menu
 ```
 
 | Variable          | Para qué sirve                                          |
@@ -106,6 +112,7 @@ SHEETS_ID=id_de_la_hoja_de_google
 | `PHONE_NUMBER_ID` | Número emisor de WhatsApp.                              |
 | `GEMINI_API_KEY`  | Acceso a la API de Gemini.                              |
 | `SHEETS_ID`       | Hoja de cálculo donde se registran los pedidos.         |
+| `MENU_PDF_URL`    | Opcional. PDF que se envía al tocar *Ver Menú*.         |
 
 `credentials.json` (service account de Google) debe colocarse en la raíz del proyecto.
 
@@ -128,6 +135,13 @@ El servidor queda escuchando en `http://localhost:3000`.
 
 ## Pruebas
 
+```bash
+npm test
+```
+
+`test/webhook.test.mjs` recorre el flujo del webhook con Meta, Gemini y Sheets simulados: pedido
+confirmado, fallo de Sheets, confirmación sin productos y botones del menú.
+
 En `Pruebas/` hay scripts de apoyo para probar partes sueltas del sistema (límite de peticiones,
 integración con Sheets, etc.). No forman parte del flujo de producción.
 
@@ -140,7 +154,9 @@ integración con Sheets, etc.). No forman parte del flujo de producción.
 
 ## Roadmap / pendientes
 
-- [ ] Normalizar de forma definitiva la salida del servicio de IA.
+- [ ] Interpretar el pedido cuando llega en el primer mensaje (hoy solo se envía la bienvenida).
+- [ ] Verificar la firma `X-Hub-Signature-256` de Meta en el webhook.
+- [ ] Revisar el límite de 10 solicitudes por minuto: los mensajes de todos los clientes llegan desde Meta.
 - [ ] Resolver el **multi-negocio (tenant)**: hoy el menú, la bienvenida y el destino de Sheets
       están fijos en el código.
 - [ ] Definir costos operativos (mensajería de Meta, IA, infraestructura).

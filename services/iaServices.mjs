@@ -239,7 +239,7 @@ export const extraerPedidoConIA = async (textoDelCliente) => {
             arregloFinal = [jsonProcesado]; 
         }
 
-        return arregloFinal;
+        return normalizarPedidos(arregloFinal);
 
     } catch (error) {
         console.error('❌ Error extrayendo el pedido con IA:', error.message);
